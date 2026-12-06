@@ -1,5 +1,5 @@
 // Keeps the app working on the ice with no signal. Weather fills in later.
-const C = 'fishlog-v4';
+const C = 'fishlog-v5';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon.png'];
 
 self.addEventListener('install', e => {

@@ -78,6 +78,7 @@ button{cursor:pointer}
 
 <style>
 main{padding-top:20px}
+body.notop main{padding-top:calc(20px + env(safe-area-inset-top))}
 .view h2{font-size:30px;margin:6px 0 14px}
 .sub{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 0 8px}
 .sub h3{font-size:22px}
@@ -304,7 +305,7 @@ let mode=lsGet('mode')||([10,11,0,1,2].includes(new Date().getMonth())?'ice':'op
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 function setMode(m){mode=m;lsSet('mode',m);$$('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m))}
-function show(v){view=v;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$('.top').hidden=v!=='now';
+function show(v){view=v;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$('.top').hidden=v!=='now';document.body.classList.toggle('notop',v!=='now');
   $$('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));rerender();scrollTo(0,0)}
 function rerender(){if(view==='now')renderRecent();if(view==='hist')renderHist();if(view==='stats')renderStats();if(view==='spots')renderSpots()}
 
