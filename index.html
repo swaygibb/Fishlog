@@ -6,7 +6,7 @@
 <title>Fish Log</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Fish Log">
 <meta name="theme-color" content="#0f4c4a">
 <link rel="manifest" href="manifest.json">
@@ -107,7 +107,7 @@ body.notop main{padding-top:calc(20px + env(safe-area-inset-top))}
 .danger{color:#c62828}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .spot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5;box-shadow:0 120px 0 var(--card)}
 .tabs button{border:0;background:none;padding:10px 4px 12px;min-height:60px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
 .tabs button[aria-current=page]{color:var(--flag)}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
