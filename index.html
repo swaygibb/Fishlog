@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fish Log</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fish Log">
+<meta name="theme-color" content="#0f4c4a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, outdoorsy, quick to use with cold hands
+   IDEA: a tip-up flag over a lake: the orange flag means "fish on"
+   PICTURE: today's solunar strip across the lake-green header
+   COLOUR/TYPE: lake green, ice white, tip-up orange; Barlow Condensed + Barlow
+   LAYOUT: header with conditions + big log button, tabs at the bottom */
+:root{--bg:#edf4f5;--card:#fff;--ink:#0c2a2c;--mut:#557173;--line:#d3e2e4;--lake:#0f4c4a;--lake2:#0a3a38;--flag:#ff5a1f;--ice:#dff1f7;--moon-l:#f4f1de;--moon-d:#2a4b4c}
+@media(prefers-color-scheme:dark){:root{--bg:#081516;--card:#112426;--ink:#e4f1f1;--mut:#8fadae;--line:#21403f;--lake:#0c3a38;--lake2:#072826}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+body.lock{overflow:hidden}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;font-weight:700}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+[hidden]{display:none!important}
+.mut{color:var(--mut)}
+.wrap{max-width:900px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:linear-gradient(180deg,var(--lake),var(--lake2));color:#eaf6f5;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:40px}
+.seg{display:inline-flex;background:rgba(0,0,0,.25);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:inherit;padding:8px 16px;border-radius:999px;min-height:40px;font-weight:600}
+.seg button[aria-pressed=true]{background:#eaf6f5;color:#0c2a2c}
+.here{font-size:20px;font-weight:600;margin:12px 0 6px}
+.link{background:none;border:0;color:var(--flag);text-decoration:underline;padding:0;font-weight:600}
+.cond{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:8px;padding:5px 10px;font-weight:500;white-space:nowrap}
+.bar{position:relative;height:46px;border-radius:10px;background:#5aa7a2;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0}
+.bar .night{background:#0b2b33}
+.bar .maj{background:var(--flag);opacity:.92}
+.bar .min{background:#ffb08e;opacity:.85;top:12px;bottom:12px}
+.bar .now{width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.ticks{display:flex;justify-content:space-between;font-size:13px;opacity:.8;margin-top:3px}
+.legend{display:flex;gap:14px;font-size:13px;opacity:.85;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.win{margin:10px 0 16px;line-height:1.6}
+.win .hot{color:#ffcfb9}
+.moon{vertical-align:middle}
+.big{display:block;width:100%;border:0;border-radius:14px;background:var(--flag);color:#fff;font:700 24px/1 "Barlow Condensed",Barlow,sans-serif;padding:18px;min-height:60px;box-shadow:0 4px 0 #b8380b}
+.big:active{transform:translateY(2px);box-shadow:0 2px 0 #b8380b}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="hrow"><h1>Fish Log</h1><div class="seg" id="modeSeg"><button data-m="open">Open water</button><button data-m="ice">Ice</button></div></div>
+    <p class="here" id="here">Finding your spot…</p>
+    <div class="cond" id="cond"></div>
+    <div id="strip"></div>
+    <div class="legend"><span style="--c:var(--flag)">Major feeding</span><span style="--c:#ffb08e">Minor feeding</span><span style="--c:#0b2b33">Night</span></div>
+    <p class="win" id="win"></p>
+    <button class="big" id="logBtn">Log a catch</button>
+  </div>
+</header>
+
+<style>
+main{padding-top:20px}
+.view h2{font-size:30px;margin:6px 0 14px}
+.sub{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 0 8px}
+.sub h3{font-size:22px}
+.card{display:flex;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;align-items:center}
+.card img,.card .ph{width:64px;height:64px;border-radius:9px;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--ice)}
+.card .cb{flex:1;line-height:1.4}
+.card b{font-size:18px}
+.day{font-weight:700;margin:18px 0 6px;color:var(--mut);font-size:15px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--mut)}
+.in{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:11px 12px;min-height:44px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.box h3{font-size:20px;margin-bottom:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}
+.kpi span{color:var(--mut);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.br{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.6em;gap:8px;align-items:center;margin:6px 0}
+.br span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr{height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
+.tr i{display:block;height:100%;background:var(--lake);border-radius:7px}
+@media(prefers-color-scheme:dark){.tr i{background:#4fa39c}}
+.br b{text-align:right;font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600}
+.btn.pri{background:var(--lake);color:#fff;border-color:var(--lake)}
+.danger{color:#c62828}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.spot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs button{border:0;background:none;padding:10px 4px 12px;min-height:60px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button[aria-current=page]{color:var(--flag)}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<main class="wrap">
+  <section class="view" id="v-now">
+    <div class="sub"><h3>Recent catches</h3><button class="link" data-go="hist">See all</button></div>
+    <div id="recent"></div>
+  </section>
+  <section class="view" id="v-hist" hidden>
+    <h2>History</h2>
+    <input class="in" id="q" type="search" placeholder="Search species, bait, spot, notes">
+    <div id="hist"></div>
+  </section>
+  <section class="view" id="v-stats" hidden>
+    <div class="hrow"><h2>What's working</h2><div class="seg" id="statSeg" style="background:var(--card);border:1px solid var(--line)"><button data-s="all">All</button><button data-s="open">Open</button><button data-s="ice">Ice</button></div></div>
+    <div id="stats"></div>
+  </section>
+  <section class="view" id="v-spots" hidden>
+    <h2>Spots</h2>
+    <p class="mut">Name a spot when you log a catch and it's saved. Later catches within about half a mile get matched to it automatically.</p>
+    <div class="row" style="margin-bottom:12px"><input class="in" id="newSpot" placeholder="Name this spot, e.g. Brewer Lake north bay" style="flex:1 1 220px"><button class="btn pri" id="addSpot">Save where I am</button></div>
+    <div id="spots"></div>
+    <h2 style="margin-top:28px">Backup</h2>
+    <p class="mut">Your catches are stored on this iPad only. Back up now and then, and always open Fish Log from the home-screen icon so you stay in the same log.</p>
+    <div class="row"><button class="btn pri" id="expJson">Back up everything</button><button class="btn" id="expCsv">Export spreadsheet (CSV)</button><label class="btn" for="imp">Restore a backup</label><input type="file" id="imp" accept=".json,application/json" hidden></div>
+    <p class="mut" style="font-size:14px;margin-top:20px">Weather by Open-Meteo.com. Place names © OpenStreetMap contributors. Moon and solunar times are calculated on the device.</p>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-v="now"><svg viewBox="0 0 24 24"><path d="M2 12c3-5 9-6 14-3l5-3v12l-5-3c-5 3-11 2-14-3z"/><circle cx="7" cy="11" r=".6" fill="currentColor"/></svg>Now</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>History</button>
+  <button data-v="stats"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Stats</button>
+  <button data-v="spots"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Spots</button>
+</nav>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(3,20,20,.55);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.scrim[hidden]{display:none}
+.panel{background:var(--bg);width:min(720px,100%);max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+@media(min-width:700px){.scrim{align-items:center}.panel{border-radius:18px;max-height:90vh}}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.phead h2{font-size:30px}
+.auto{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.auto .chip{background:var(--card);border:1px solid var(--line)}
+.auto .chip.ok::before{content:"";width:8px;height:8px;border-radius:50%;background:#2f9e6a}
+.auto .chip.wait::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--flag);animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.2}}
+.lbl{display:block;font-weight:600;margin:12px 0 5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.pick button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:44px;font-weight:600}
+.chips button[aria-pressed=true],.pick button[aria-pressed=true]{background:var(--lake);border-color:var(--lake);color:#fff}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.fg label{font-weight:600;font-size:15px}
+.fg .in{margin-top:4px}
+.pick{display:flex;gap:6px;flex-wrap:wrap}
+#pv{max-width:100%;max-height:220px;border-radius:12px;margin-top:8px;display:block}
+.frow{display:flex;gap:10px;margin-top:18px;align-items:center}
+.frow .big{flex:1}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#0c2a2c;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;z-index:20;font-weight:600}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="scrim" id="sheet" hidden>
+  <form class="panel" id="f" novalidate>
+    <div class="phead"><h2 id="fTitle">New catch</h2><div class="row"><div class="seg" id="fMode" style="background:var(--card);border:1px solid var(--line)"><button type="button" data-m="open">Open</button><button type="button" data-m="ice">Ice</button></div><button type="button" class="btn" id="fClose">Close</button></div></div>
+    <div class="auto" id="auto"></div>
+
+    <span class="lbl">Species</span>
+    <div class="chips" id="sp"></div>
+    <input class="in" id="spOther" placeholder="Type the species" hidden style="margin-top:8px">
+
+    <div class="fg" style="margin-top:12px">
+      <label>Count<input class="in" id="count" type="number" inputmode="numeric" min="0"></label>
+      <label>Length (in)<input class="in" id="len" inputmode="decimal"></label>
+      <label>Weight (lb)<input class="in" id="wt" inputmode="decimal"></label>
+      <label>Depth (ft)<input class="in" id="depth" inputmode="decimal"></label>
+    </div>
+    <label class="lbl">Bait or lure<input class="in" id="bait" list="baits" autocomplete="off" placeholder="e.g. Buckshot rattle spoon + minnow head"></label>
+    <datalist id="baits"></datalist>
+
+    <div class="fg" id="iceF">
+      <label>Ice (in)<input class="in" id="iThick" inputmode="decimal"></label>
+      <label>Snow on ice (in)<input class="in" id="iSnow" inputmode="decimal"></label>
+      <label>Setup<select class="in" id="iSetup"><option></option><option>Jig rod</option><option>Tip-up</option><option>Deadstick</option><option>Rattle reel</option><option>Spearing</option></select></label>
+      <label>Shelter<select class="in" id="iShelter"><option></option><option>Open ice</option><option>Flip-over</option><option>Hub</option><option>Fish house</option></select></label>
+    </div>
+    <div class="fg" id="openF">
+      <label>Water temp (°F)<input class="in" id="oTemp" inputmode="decimal"></label>
+      <label>Fishing from<select class="in" id="oFrom"><option></option><option>Shore</option><option>Boat</option><option>Kayak</option><option>Dock</option></select></label>
+      <label>Method<select class="in" id="oMethod"><option></option><option>Casting</option><option>Jigging</option><option>Trolling</option><option>Slip bobber</option><option>Live bait rig</option><option>Drifting</option></select></label>
+    </div>
+
+    <label class="lbl">Spot<input class="in" id="spot" list="spotList" autocomplete="off" placeholder="Name it to save the spot"></label>
+    <datalist id="spotList"></datalist>
+
+    <span class="lbl">Kept or released</span>
+    <div class="pick" id="keep"><button type="button" data-k="released">Released</button><button type="button" data-k="kept">Kept</button></div>
+
+    <span class="lbl">Photo</span>
+    <div class="row"><label class="btn" for="photo">Add photo</label><button type="button" class="btn" id="noPhoto" hidden>Remove</button></div>
+    <input type="file" id="photo" accept="image/*" hidden>
+    <img id="pv" alt="Catch photo" hidden>
+
+    <label class="lbl">Notes<textarea class="in" id="notes" rows="3" placeholder="Bite was light, marking fish 2 ft off bottom…"></textarea></label>
+    <label class="lbl">Time<input class="in" id="when" type="datetime-local"></label>
+    <p class="mut" id="whenHint" style="margin:4px 0 0;font-size:14px">Leave blank and it stamps the time you tap Save.</p>
+
+    <div class="frow"><button type="button" class="btn danger" id="del" hidden>Delete</button><button class="big" type="submit">Save catch</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmtT=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const fmtD=t=>new Date(t).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+
+/* ---------- Sun & moon (adapted from SunCalc, BSD) ---------- */
+const R=Math.PI/180,DAY=864e5,J1970=2440588,J2000=2451545,E=R*23.4397;
+const toDays=t=>t/DAY-0.5+J1970-J2000;
+const rAsc=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(E)-Math.tan(b)*Math.sin(E),Math.cos(l));
+const decl=(l,b)=>Math.asin(Math.sin(b)*Math.cos(E)+Math.cos(b)*Math.sin(E)*Math.sin(l));
+const sidereal=(d,lw)=>R*(280.16+360.9856235*d)-lw;
+function sunC(d){const M=R*(357.5291+0.98560028*d),C=R*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M)),L=M+C+R*102.9372+Math.PI;return{dec:decl(L,0),ra:rAsc(L,0)}}
+function moonC(d){const L=R*(218.316+13.176396*d),M=R*(134.963+13.064993*d),F=R*(93.272+13.22935*d),l=L+R*6.289*Math.sin(M),b=R*5.128*Math.sin(F);return{ra:rAsc(l,b),dec:decl(l,b),dist:385001-20905*Math.cos(M)}}
+function alt(c,d,lat,lon){const H=sidereal(d,R*-lon)-c.ra,p=R*lat;return Math.asin(Math.sin(p)*Math.sin(c.dec)+Math.cos(p)*Math.cos(c.dec)*Math.cos(H))}
+function illum(t){const d=toDays(t),s=sunC(d),m=moonC(d),sd=149598000,
+  phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra)),
+  inc=Math.atan2(sd*Math.sin(phi),m.dist-sd*Math.cos(phi)),
+  ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
+  return{frac:(1+Math.cos(inc))/2,phase:0.5+0.5*inc*(ang<0?-1:1)/Math.PI}}
+function dayInfo(t,lat,lon){
+  const s=new Date(t);s.setHours(0,0,0,0);const t0=s.getTime(),step=6e5,N=150,ms=[],ss=[];
+  for(let i=0;i<=N;i++){const d=toDays(t0+i*step);ms.push(alt(moonC(d),d,lat,lon)/R);ss.push(alt(sunC(d),d,lat,lon)/R)}
+  const cross=(a,h)=>{const up=[],dn=[];for(let i=1;i<a.length;i++){
+    if(a[i-1]<h&&a[i]>=h)up.push(t0+(i-1+(h-a[i-1])/(a[i]-a[i-1]))*step);
+    if(a[i-1]>=h&&a[i]<h)dn.push(t0+(i-1+(a[i-1]-h)/(a[i-1]-a[i]))*step)}return{up,dn}};
+  const sc=cross(ss,-0.833),mc=cross(ms,0.13),end=t0+DAY,inDay=x=>x>=t0&&x<end,ext=[];
+  for(let i=1;i<N;i++){if(ms[i]>=ms[i-1]&&ms[i]>ms[i+1])ext.push(t0+i*step);if(ms[i]<=ms[i-1]&&ms[i]<ms[i+1])ext.push(t0+i*step)}
+  const majors=ext.filter(inDay).map(x=>({s:x-36e5,e:x+36e5}));
+  const minors=[...mc.up,...mc.dn].filter(inDay).map(x=>({s:x-18e5,e:x+18e5}));
+  return{t0,sunrise:sc.up.find(inDay),sunset:sc.dn.find(inDay),majors,minors,...illum(t0+DAY/2)}}
+const windowAt=(d,t)=>d.majors.some(w=>t>=w.s&&t<=w.e)?'Major':d.minors.some(w=>t>=w.s&&t<=w.e)?'Minor':null;
+const phaseName=p=>p<.03||p>.97?'New moon':p<.22?'Waxing crescent':p<.28?'First quarter':p<.47?'Waxing gibbous':p<.53?'Full moon':p<.72?'Waning gibbous':p<.78?'Last quarter':'Waning crescent';
+const dayRating=p=>{const q=Math.min(p,Math.abs(p-.5),1-p);return q<.04?'Excellent':q<.09?'Good':q<.17?'Fair':'Slow'};
+function moonSVG(p,s){const r=s/2-1,c=s/2,k=Math.cos(2*Math.PI*p),rx=Math.abs(k*r).toFixed(2),wax=p<0.5,
+  outer=`A${r} ${r} 0 0 ${wax?1:0} ${c} ${c+r}`,back=wax?(k>0?0:1):(k<0?0:1);
+  return `<svg class="moon" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${r}" fill="var(--moon-d)"/><path d="M${c} ${c-r}${outer}A${rx} ${r} 0 0 ${back} ${c} ${c-r}Z" fill="var(--moon-l)"/></svg>`}
+
+/* ---------- Weather (Open-Meteo, free, no key) ---------- */
+const WX={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
+const DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const dirTxt=d=>DIRS[Math.round((((d%360)+360)%360)/22.5)%16];
+const HV='temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
+async function weather(lat,lon,t){
+  const when=new Date(t),prev=new Date(t-DAY),old=Date.now()-t>80*DAY;
+  const base=old?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
+  const r=await fetch(`${base}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=${HV}&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&start_date=${ymd(prev)}&end_date=${ymd(when)}`);
+  if(!r.ok)throw Error('weather '+r.status);
+  const h=(await r.json()).hourly,i=h.time.indexOf(`${ymd(when)}T${pad(when.getHours())}:00`);
+  if(i<0||h.temperature_2m[i]==null)throw Error('no data');
+  const g=k=>h[k][i],p=g('pressure_msl'),p3=i>=3?h.pressure_msl[i-3]:null,dp=p3==null?null:p-p3;
+  return{temp:g('temperature_2m'),feels:g('apparent_temperature'),hum:g('relative_humidity_2m'),precip:g('precipitation'),code:g('weather_code'),cloud:g('cloud_cover'),
+    pin:+(p*0.02953).toFixed(2),dp:dp==null?null:+(dp*0.02953).toFixed(2),trend:dp==null?'':dp>1?'Rising':dp<-1?'Falling':'Steady',
+    wind:g('wind_speed_10m'),gust:g('wind_gusts_10m'),dir:g('wind_direction_10m')}}
+const wxLine=w=>w?`${Math.round(w.temp)}°F · ${dirTxt(w.dir)} ${Math.round(w.wind)} mph · ${w.pin} inHg ${w.trend?w.trend.toLowerCase():''} · ${WX[w.code]||''}`:'Weather fills in when online';
+
+/* ---------- Location ---------- */
+const getPos=()=>new Promise((res,rej)=>{if(!navigator.geolocation)return rej(Error('no gps'));
+  navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy)}),rej,{enableHighAccuracy:true,timeout:20000,maximumAge:60000})});
+async function place(lat,lon){const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14&accept-language=en`);
+  const a=(await r.json()).address||{};return a.village||a.town||a.city||a.hamlet||a.township||a.county||''}
+function dist(a,b,c,d){const x=(c-a)*R,y=(d-b)*R,h=Math.sin(x/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin(y/2)**2;return 12742e3*Math.asin(Math.sqrt(h))}
+function nearSpot(lat,lon){let best=null,bd=1e12;for(const s of spots){const d=dist(lat,lon,s.lat,s.lon);if(d<bd){bd=d;best=s}}return bd<=800?best:null}
+
+/* ---------- Storage (IndexedDB on this device) ---------- */
+let db=null;
+const idb=()=>new Promise((res,rej)=>{const q=indexedDB.open('fishlog',1);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('entries',{keyPath:'id'});d.createObjectStore('spots',{keyPath:'id'})};q.onsuccess=()=>res(db=q.result);q.onerror=()=>rej(q.error)});
+const tx=(s,m,f)=>new Promise((res,rej)=>{if(!db)return res(null);const t=db.transaction(s,m),r=f(t.objectStore(s));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
+const all=s=>tx(s,'readonly',o=>o.getAll()),put=(s,v)=>tx(s,'readwrite',o=>o.put(v)),del=(s,id)=>tx(s,'readwrite',o=>o.delete(id));
+
+/* ---------- State ---------- */
+const SPECIES=['Walleye','Northern pike','Yellow perch','Bluegill','Crappie','Smallmouth bass','Largemouth bass','White bass','Channel catfish','Muskie','Trout','Other','No bites'];
+let entries=[],spots=[],here=null,draft=null,view='now',statMode='all';
+let mode=lsGet('mode')||([10,11,0,1,2].includes(new Date().getMonth())?'ice':'open');
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function setMode(m){mode=m;lsSet('mode',m);$$('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m))}
+function show(v){view=v;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$('.top').hidden=v!=='now';
+  $$('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));rerender();scrollTo(0,0)}
+function rerender(){if(view==='now')renderRecent();if(view==='hist')renderHist();if(view==='stats')renderStats();if(view==='spots')renderSpots()}
+
+/* ---------- Now: conditions ---------- */
+function drawCond(w){$('#cond').innerHTML=[`${Math.round(w.temp)}°F, feels ${Math.round(w.feels)}°`,`Wind ${dirTxt(w.dir)} ${Math.round(w.wind)} mph, gusts ${Math.round(w.gust)}`,
+  `${w.pin} inHg${w.trend?' · '+w.trend:''}`,WX[w.code]||''].filter(Boolean).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}
+function drawDay(lat,lon){const now=Date.now(),d=dayInfo(now,lat,lon),pc=t=>((t-d.t0)/DAY*100).toFixed(2)+'%',
+  seg=(w,c)=>{const s=Math.max(w.s,d.t0),e=Math.min(w.e,d.t0+DAY);return `<i class="${c}" style="left:${pc(s)};width:${((e-s)/DAY*100).toFixed(2)}%"></i>`};
+  let h='';if(d.sunrise)h+=`<i class="night" style="left:0;width:${pc(d.sunrise)}"></i>`;if(d.sunset)h+=`<i class="night" style="left:${pc(d.sunset)};right:0"></i>`;
+  h+=d.majors.map(w=>seg(w,'maj')).join('')+d.minors.map(w=>seg(w,'min')).join('')+`<i class="now" style="left:${pc(now)}"></i>`;
+  $('#strip').innerHTML=`<div class="bar" role="img" aria-label="Today's feeding periods">${h}</div><div class="ticks"><span>12a</span><span>6a</span><span>Noon</span><span>6p</span><span>12a</span></div>`;
+  const w=windowAt(d,now),next=[...d.majors.map(x=>({...x,n:'Major'})),...d.minors.map(x=>({...x,n:'Minor'}))].filter(x=>x.s>now).sort((a,b)=>a.s-b.s)[0];
+  $('#win').innerHTML=`${moonSVG(d.phase,22)} <b>${phaseName(d.phase)}</b>, ${Math.round(d.frac*100)}% lit · Solunar day: <b>${dayRating(d.phase)}</b><br>`+
+   (w?`<b class="hot">${w} feeding period right now</b>`:next?`Next ${next.n.toLowerCase()} period ${fmtT(next.s)} to ${fmtT(next.e)}`:'No more feeding periods today')+
+   (d.sunrise&&d.sunset?` · Sunrise ${fmtT(d.sunrise)}, sunset ${fmtT(d.sunset)}`:'')}
+async function loadHere(){$('#here').textContent='Finding your spot…';
+  try{const p=await getPos();here=p;const s=nearSpot(p.lat,p.lon);$('#here').textContent=s?s.name:'At your location';drawDay(p.lat,p.lon);
+    if(!s)place(p.lat,p.lon).then(n=>{if(n){here.place=n;$('#here').textContent='Near '+n}}).catch(()=>{});
+    try{here.wx=await weather(p.lat,p.lon,Date.now());drawCond(here.wx);lsSet('here',JSON.stringify(here))}catch(e){$('#cond').innerHTML='<span class="chip">Weather unavailable right now</span>'}
+  }catch(e){const c=lsGet('here');if(c){try{const o=JSON.parse(c);drawDay(o.lat,o.lon)}catch(_){}}
+    $('#here').innerHTML='Location is off. <button class="link" id="retry">Try again</button>';$('#retry').onclick=loadHere}}
+
+/* ---------- Lists ---------- */
+function card(e){const fish=e.species==='No bites'?'No bites':`${(+e.count||1)>1?e.count+' × ':''}${esc(e.species)}`,
+  size=[e.len&&e.len+' in',e.wt&&e.wt+' lb',e.depth&&e.depth+' ft deep'].filter(Boolean).join(' · '),
+  img=typeof e.photo==='string'&&e.photo.startsWith('data:image/')?`<img src="${esc(e.photo)}" alt="">`:`<span class="ph">${moonSVG(e.moon?.phase??0,30)}</span>`;
+  return `<button class="card" data-id="${esc(e.id)}">${img}<span class="cb"><b>${fish}</b>${size?` <span class="mut">${esc(size)}</span>`:''}<br>
+  <span class="mut">${fmtT(e.t)} · ${esc(e.spotName||'No spot')}${e.mode==='ice'?' · Ice':''}${e.bait?' · '+esc(e.bait):''}</span><br>
+  <span class="mut">${esc(wxLine(e.wx))}${e.moon?.win&&e.moon.win!=='None'?' · '+e.moon.win+' period':''}</span></span></button>`}
+const emptyMsg='<div class="empty">No catches yet. Tap <b>Log a catch</b> when one comes through the hole.</div>';
+function renderRecent(){$('#recent').innerHTML=entries.length?entries.slice(0,4).map(card).join(''):emptyMsg}
+function renderHist(){const q=$('#q').value.trim().toLowerCase(),L=entries.filter(e=>!q||[e.species,e.bait,e.spotName,e.notes].join(' ').toLowerCase().includes(q));
+  if(!L.length){$('#hist').innerHTML=entries.length?'<div class="empty">Nothing matches that search.</div>':emptyMsg;return}
+  let h='',last='';for(const e of L){const d=fmtD(e.t);if(d!==last){const fish=L.filter(x=>fmtD(x.t)===d&&x.species!=='No bites').reduce((a,x)=>a+(+x.count||1),0);h+=`<div class="day">${d} · ${fish} fish</div>`;last=d}h+=card(e)}
+  $('#hist').innerHTML=h}
+
+/* ---------- Stats ---------- */
+function renderStats(){$$('#statSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===statMode));
+  const L=entries.filter(e=>statMode==='all'||e.mode===statMode),F=L.filter(e=>e.species!=='No bites'),n=e=>+e.count||1;
+  if(!F.length){$('#stats').innerHTML='<div class="empty">Log a few catches and this page shows which baits, spots, moon phases and weather are producing.</div>';return}
+  const total=F.reduce((a,e)=>a+n(e),0),days=new Set(L.map(e=>ymd(new Date(e.t)))).size,big=F.filter(e=>+e.len).sort((a,b)=>b.len-a.len)[0];
+  const grp=f=>{const m={};for(const e of F){const k=f(e);if(k==null||k==='')continue;m[k]=(m[k]||0)+n(e)}return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const bars=(t,rows,max=8)=>{rows=rows.slice(0,max);const top=rows[0]?.[1]||1;return `<div class="box"><h3>${t}</h3>${rows.length?rows.map(([k,v])=>`<div class="br"><span>${esc(k)}</span><span class="tr"><i style="width:${(v/top*100).toFixed(1)}%"></i></span><b>${v}</b></div>`).join(''):'<p class="mut">No data yet.</p>'}</div>`};
+  const tod=e=>{const h=new Date(e.t).getHours();return h<4?'Night':h<8?'Dawn (4–8a)':h<11?'Morning':h<15?'Midday':h<18?'Afternoon':h<21?'Dusk (6–9p)':'Night'};
+  $('#stats').innerHTML=`<div class="kpis"><div class="kpi"><b>${total}</b><span>fish caught</span></div><div class="kpi"><b>${days}</b><span>days out</span></div>
+   <div class="kpi"><b>${(total/Math.max(days,1)).toFixed(1)}</b><span>fish per day</span></div><div class="kpi"><b>${big?esc(big.len)+'″':'—'}</b><span>${big?esc(big.species):'biggest fish'}</span></div></div>
+   <div class="grid2">${bars('By species',grp(e=>e.species))}${bars('Best baits',grp(e=>e.bait&&e.bait.trim()))}${bars('Best spots',grp(e=>e.spotName))}
+   ${bars('Time of day',grp(tod))}${bars('Solunar period',grp(e=>e.moon?.win?e.moon.win==='None'?'Outside periods':e.moon.win+' period':null))}${bars('Moon phase',grp(e=>e.moon?.name))}
+   ${bars('Barometer',grp(e=>e.wx?.trend))}${bars('Sky',grp(e=>e.wx?WX[e.wx.code]:null))}${bars('Wind direction',grp(e=>e.wx?dirTxt(e.wx.dir):null))}
+   ${bars('Depth',grp(e=>+e.depth?(e.depth<10?'Under 10 ft':e.depth<20?'10–20 ft':e.depth<30?'20–30 ft':'30 ft +'):null))}</div>`}
+
+/* ---------- Spots & backup ---------- */
+function renderSpots(){if(!spots.length){$('#spots').innerHTML='<div class="empty">No saved spots yet.</div>';return}
+  $('#spots').innerHTML=spots.map(s=>{const c=entries.filter(e=>e.spotId===s.id&&e.species!=='No bites').reduce((a,e)=>a+(+e.count||1),0);
+    return `<div class="spot" data-id="${esc(s.id)}"><input class="in" value="${esc(s.name)}" style="flex:1 1 200px" aria-label="Spot name"><span class="mut">${c} fish</span>
+     <a class="btn" href="https://maps.apple.com/?ll=${s.lat},${s.lon}&q=${encodeURIComponent(s.name)}" target="_blank" rel="noopener">Map</a><button class="btn danger" data-del>Delete</button></div>`}).join('')}
+async function share(name,text,type){const file=new File([text],name,{type});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+function csv(){const cols=['date','time','mode','species','count','length_in','weight_lb','depth_ft','bait','kept','spot','lat','lon','temp_f','wind_mph','wind_dir','gust_mph','pressure_inhg','pressure_trend','sky','moon_phase','moon_lit_pct','solunar','ice_in','snow_in','setup','shelter','water_temp_f','from','method','notes'];
+  const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const rows=entries.map(e=>{const d=new Date(e.t),w=e.wx||{},m=e.moon||{},i=e.ice||{},o=e.open||{};
+    return[ymd(d),`${pad(d.getHours())}:${pad(d.getMinutes())}`,e.mode,e.species,e.count,e.len,e.wt,e.depth,e.bait,e.kept,e.spotName,e.lat?.toFixed(5),e.lon?.toFixed(5),w.temp,w.wind,w.dir!=null?dirTxt(w.dir):'',w.gust,w.pin,w.trend,WX[w.code]||'',m.name,m.frac!=null?Math.round(m.frac*100):'',m.win,i.thick,i.snow,i.setup,i.shelter,o.wtemp,o.from,o.method,e.notes].map(q).join(',')});
+  return[cols.join(','),...rows].join('\n')}
+
+/* ---------- Log form ---------- */
+const F=id=>$('#'+id);
+function setFMode(m){draft.mode=m;$$('#fMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));F('iceF').hidden=m!=='ice';F('openF').hidden=m!=='open'}
+function setSpecies(s){draft.species=s;$$('#sp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s||(b.dataset.s==='Other'&&s&&!SPECIES.includes(s))));
+  const other=s&&!SPECIES.includes(s)||s==='Other';F('spOther').hidden=!other;if(s==='No bites')F('count').value=0;else if(F('count').value==='0')F('count').value=1}
+function setKeep(k){draft.kept=k;$$('#keep button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}
+function showPv(){F('pv').hidden=!draft.photo;F('noPhoto').hidden=!draft.photo;if(draft.photo)F('pv').src=draft.photo}
+function renderAuto(){const d=draft,c=[];
+  c.push(d.lat!=null?`<span class="chip ok">GPS ±${d.acc} m</span>`:d.gpsErr?'<span class="chip">No GPS. Turn on Location for Safari</span>':'<span class="chip wait">Getting location</span>');
+  c.push(d.wx?`<span class="chip ok">${esc(wxLine(d.wx))}</span>`:d.status==='done'||d.gpsErr?`<span class="chip">${d.lat!=null?'Weather fills in when online':'No weather without GPS'}</span>`:'<span class="chip wait">Getting weather</span>');
+  const t=d.t||Date.now(),inf=d.lat!=null?dayInfo(t,d.lat,d.lon):null,il=inf||illum(t),w=inf&&windowAt(inf,t);
+  c.push(`<span class="chip">${moonSVG(il.phase,16)} ${phaseName(il.phase)}${w?' · '+w+' period':''}</span>`);
+  F('auto').innerHTML=c.join('')}
+async function capture(){const id=draft.id;draft.status='go';renderAuto();
+  try{const p=await getPos();if(draft?.id!==id)return;Object.assign(draft,p);const s=nearSpot(p.lat,p.lon);
+    if(s&&!F('spot').value)F('spot').value=s.name;
+    if(!s)place(p.lat,p.lon).then(n=>{if(n&&draft?.id===id){draft.place=n;F('spot').placeholder='Near '+n+'. Name it to save'}}).catch(()=>{});
+    renderAuto();try{const w=await weather(p.lat,p.lon,Date.now());if(draft?.id===id){draft.wx=w;draft.wxT=Date.now()}}catch(_){}
+  }catch(e){if(draft?.id===id)draft.gpsErr=true}
+  if(draft?.id===id){draft.status='done';renderAuto()}}
+function openForm(e){
+  draft=e?JSON.parse(JSON.stringify(e)):{id:newId('c'),mode,count:1,kept:'released',ice:{},open:{}};draft.ice||={};draft.open||={};
+  F('fTitle').textContent=e?'Edit catch':'New catch';F('del').hidden=!e;F('del').textContent='Delete';
+  F('sp').innerHTML=SPECIES.map(s=>`<button type="button" data-s="${s}">${s}</button>`).join('');
+  F('spOther').value=e&&!SPECIES.includes(e.species)?e.species:'';
+  for(const[k,id]of[['count','count'],['len','len'],['wt','wt'],['depth','depth'],['bait','bait'],['notes','notes']])F(id).value=draft[k]??'';
+  F('iThick').value=draft.ice.thick??'';F('iSnow').value=draft.ice.snow??'';F('iSetup').value=draft.ice.setup??'';F('iShelter').value=draft.ice.shelter??'';
+  F('oTemp').value=draft.open.wtemp??'';F('oFrom').value=draft.open.from??'';F('oMethod').value=draft.open.method??'';
+  F('spot').value=e?(e.spotId?e.spotName||'':''):'';F('spot').placeholder='Name it to save the spot';
+  const d=e?new Date(e.t):null;F('when').value=d?`${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`:'';F('whenHint').hidden=!!e;
+  draft.timeEdited=!!e;
+  F('baits').innerHTML=[...new Set(entries.map(x=>x.bait).filter(Boolean))].slice(0,40).map(b=>`<option value="${esc(b)}">`).join('');
+  F('spotList').innerHTML=spots.map(s=>`<option value="${esc(s.name)}">`).join('');
+  setFMode(draft.mode);setSpecies(draft.species||null);setKeep(draft.kept||'released');showPv();F('photo').value='';
+  $('#sheet').hidden=false;document.body.classList.add('lock');F('f').scrollTop=0;
+  if(e)renderAuto();else capture()}
+function closeForm(){$('#sheet').hidden=true;document.body.classList.remove('lock');draft=null}
+function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.75))};im.onerror=rej;im.src=u})}
+const num=id=>{const v=F(id).value.trim();return v===''?'':+v};
+async function save(ev){ev.preventDefault();const d=draft;if(!d)return;
+  if(d.species==='Other'||(!d.species&&F('spOther').value.trim()))d.species=F('spOther').value.trim()||'';
+  if(!d.species){toast('Pick a species first');return}
+  d.count=F('count').value===''?1:+F('count').value;d.len=num('len');d.wt=num('wt');d.depth=num('depth');d.bait=F('bait').value.trim();d.notes=F('notes').value.trim();
+  d.ice={thick:num('iThick'),snow:num('iSnow'),setup:F('iSetup').value,shelter:F('iShelter').value};d.open={wtemp:num('oTemp'),from:F('oFrom').value,method:F('oMethod').value};
+  const wv=F('when').value;if(d.timeEdited&&wv)d.t=new Date(wv).getTime();else if(!d.t)d.t=Date.now();
+  if(d.wx&&d.wxT&&Math.abs(d.wxT-d.t)>36e5){d.wx=null;d.wxT=null}
+  const inf=d.lat!=null?dayInfo(d.t,d.lat,d.lon):null,il=inf||illum(d.t);
+  d.moon={phase:il.phase,frac:il.frac,name:phaseName(il.phase),win:inf?windowAt(inf,d.t)||'None':'',day:dayRating(il.phase)};
+  const nm=F('spot').value.trim();
+  if(nm){let s=spots.find(x=>x.name.toLowerCase()===nm.toLowerCase());if(!s&&d.lat!=null){s={id:newId('s'),name:nm,lat:d.lat,lon:d.lon};spots.push(s);await put('spots',s)}d.spotId=s?.id||null;d.spotName=nm}
+  else{d.spotId=null;d.spotName=d.place?'Near '+d.place:''}
+  delete d.status;delete d.timeEdited;delete d.gpsErr;
+  try{await put('entries',d)}catch(e){toast('Could not save. Storage may be full');return}
+  entries=[d,...entries.filter(x=>x.id!==d.id)].sort((a,b)=>b.t-a.t);closeForm();toast(d.species==='No bites'?'Logged. Better luck next hole':'Catch saved');rerender();if(!d.wx)backfill()}
+
+let bf=false;async function backfill(){if(bf||!navigator.onLine)return;bf=true;let n=0;
+  for(const e of entries.filter(e=>!e.wx&&e.lat!=null)){try{e.wx=await weather(e.lat,e.lon,e.t);e.wxT=e.t;await put('entries',e);n++}catch(_){}}
+  bf=false;if(n){rerender();toast(`Weather added to ${n} catch${n>1?'es':''}`)}}
+
+/* ---------- Events ---------- */
+$$('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go);const c=e.target.closest('.card');if(c){const x=entries.find(y=>y.id===c.dataset.id);if(x)openForm(x)}});
+$('#logBtn').onclick=()=>openForm(null);
+$('#fClose').onclick=closeForm;
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeForm()});
+$$('#fMode button').forEach(b=>b.onclick=()=>setFMode(b.dataset.m));
+F('sp').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setSpecies(b.dataset.s);if(b.dataset.s==='Other')F('spOther').focus()}});
+F('spOther').oninput=()=>{if(F('spOther').value.trim())draft.species=F('spOther').value.trim()};
+$$('#keep button').forEach(b=>b.onclick=()=>setKeep(b.dataset.k));
+F('when').oninput=()=>{draft.timeEdited=true};
+F('photo').onchange=async()=>{const f=F('photo').files[0];if(!f)return;try{draft.photo=await shrink(f);showPv()}catch(e){toast('Could not read that photo')}};
+F('noPhoto').onclick=()=>{draft.photo=null;showPv()};
+F('f').onsubmit=save;
+F('del').onclick=async()=>{const b=F('del');if(b.textContent!=='Tap again to delete'){b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected)b.textContent='Delete'},3000);return}
+  const id=draft.id;await del('entries',id);entries=entries.filter(x=>x.id!==id);closeForm();toast('Deleted');rerender()};
+$('#q').oninput=renderHist;
+$$('#statSeg button').forEach(b=>b.onclick=()=>{statMode=b.dataset.s;renderStats()});
+$('#addSpot').onclick=async()=>{const nm=$('#newSpot').value.trim();if(!nm){toast('Type a name for the spot');return}
+  try{const p=await getPos(),s={id:newId('s'),name:nm,lat:p.lat,lon:p.lon};spots.push(s);await put('spots',s);$('#newSpot').value='';renderSpots();toast('Spot saved')}catch(e){toast('Need location to save a spot')}};
+$('#spots').addEventListener('change',async e=>{const r=e.target.closest('.spot');if(!r||e.target.tagName!=='INPUT')return;const s=spots.find(x=>x.id===r.dataset.id),nm=e.target.value.trim();if(!s||!nm)return;
+  s.name=nm;await put('spots',s);for(const x of entries.filter(x=>x.spotId===s.id)){x.spotName=nm;await put('entries',x)}toast('Spot renamed')});
+$('#spots').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.textContent!=='Tap again'){b.textContent='Tap again';setTimeout(()=>{if(b.isConnected)b.textContent='Delete'},3000);return}
+  const id=b.closest('.spot').dataset.id;await del('spots',id);spots=spots.filter(x=>x.id!==id);renderSpots();toast('Spot deleted (catches kept)')});
+$('#expJson').onclick=()=>share(`fish-log-backup-${ymd(new Date())}.json`,JSON.stringify({app:'fishlog',version:1,saved:Date.now(),entries,spots}),'application/json');
+$('#expCsv').onclick=()=>share(`fish-log-${ymd(new Date())}.csv`,csv(),'text/csv');
+$('#imp').onchange=async()=>{const f=$('#imp').files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.entries))throw 0;
+  for(const s of j.spots||[])if(s&&s.id){await put('spots',s)}for(const e of j.entries)if(e&&e.id&&e.t){await put('entries',e)}
+  [entries,spots]=await Promise.all([all('entries'),all('spots')]);entries.sort((a,b)=>b.t-a.t);rerender();toast(`Restored ${j.entries.length} catches`)}catch(e){toast('That file is not a Fish Log backup')}$('#imp').value=''};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeForm()});
+addEventListener('online',backfill);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='now'&&here)drawDay(here.lat,here.lon)});
+
+/* ---------- Start ---------- */
+(async()=>{try{await idb();[entries,spots]=await Promise.all([all('entries'),all('spots')]);entries=(entries||[]).sort((a,b)=>b.t-a.t);spots=spots||[]}
+  catch(e){toast('Storage is unavailable in this browser. Catches will not be saved')}
+  setMode(mode);show('now');loadHere();backfill();
+  try{navigator.storage?.persist?.()}catch(_){}
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
